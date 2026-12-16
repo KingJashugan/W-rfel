@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeittracker</title>
+<meta name="claude:search" content="Ein kompaktes Zeiterfassungs-Widget mit Start- und Stopp-Knopf. Jede erfasste Zeitspanne wird auf 15-Minuten-Blöcke aufgerundet und in einer Tagesübersicht mit Zeitleiste angezeigt, wo man die Blöcke benennen kann. Ähnlich einer Stempeluhr oder einem Timesheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#6b6f7a,#9a9db0);--line:light-dark(#e3e5ea,#24263a);--soft:light-dark(#f3f4f7,#161828);--acc:#1d2bd8;--acc2:light-dark(#1d2bd8,#7d87ff);--stop:#d7263d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:32px}h2{font-size:24px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top p{margin:0;color:var(--mut);font-size:14px}
+.card{margin-top:18px;border-radius:20px;background:var(--acc);color:#fff;padding:28px 22px;text-align:center}
+.card.on{background:#0c1489}
+.clock{font:600 clamp(48px,16vw,84px)/1 Spectral,Georgia,serif;font-variant-numeric:tabular-nums}
+.sub{margin-top:8px;font-size:15px;opacity:.85;min-height:1.5em}
+.task{margin:16px auto 0;max-width:380px;width:100%;font:16px Inter,sans-serif;padding:12px 14px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff}
+.task::placeholder{color:rgba(255,255,255,.7)}
+button{font:600 16px Inter,sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #ff9f1c;outline-offset:2px}
+.big{margin-top:18px;width:min(260px,100%);min-height:64px;font-size:20px;border:0;border-radius:999px;background:#fff;color:var(--acc)}
+.card.on .big{background:var(--stop);color:#fff}
+.day{margin-top:32px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.day h2{flex:1}
+.nav{width:44px;padding:0;font-size:20px}
+.sum{margin-top:10px;display:flex;gap:24px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.sum b{display:block;font:600 28px/1.1 Spectral,serif;color:var(--ink)}
+.tl{position:relative;margin-top:18px;height:56px;border-radius:10px;background:var(--soft);overflow:hidden}
+.tl i{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.tl span{position:absolute;top:8px;bottom:8px;border-radius:5px;background:var(--acc2);opacity:.9}
+.tl span.u{background:var(--mut)}
+.tl span.r{background:var(--stop)}
+.ax{position:relative;height:18px;font-size:13px;color:var(--mut)}
+.ax s{position:absolute;text-decoration:none;transform:translateX(-50%)}
+ul{list-style:none;margin:18px 0 0;padding:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-top:1px solid var(--line)}
+li .t{font-variant-numeric:tabular-nums;font-weight:600}
+li .t small{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+li .q{text-align:right;font-weight:600;color:var(--acc2);font-variant-numeric:tabular-nums}
+li input{grid-column:1/-1;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+li input:placeholder-shown{border-color:#ff9f1c}
+li .x{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+li .x button{font-size:14px;font-weight:500;min-height:36px;padding:0 12px}
+.empty{margin-top:18px;color:var(--mut)}
+.group{margin-top:28px}
+.group div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.group div b{font-variant-numeric:tabular-nums}
+.acts{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:none;gap:12px;align-items:center;font-size:15px;max-width:calc(100% - 32px)}
+.toast.v{display:flex}
+.toast button{min-height:36px;background:transparent;color:inherit;border-color:currentColor}
+.note{margin-top:28px;font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){.card{transition:background .25s}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Zeittracker</h1><p id="st">Lade gespeicherte Zeiten …</p></div>
+
+  <section class="card" id="card">
+    <div class="clock" id="clock">0:00:00</div>
+    <div class="sub" id="sub">Bereit</div>
+    <input class="task" id="task" placeholder="Woran arbeitest du? (optional, später benennbar)" autocomplete="off">
+    <button class="big" id="go">Start</button>
+  </section>
+
+  <div class="day">
+    <button class="nav" id="prev" aria-label="Vorheriger Tag">‹</button>
+    <h2 id="dayT">Heute</h2>
+    <button class="nav" id="next" aria-label="Nächster Tag">›</button>
+  </div>
+  <div class="sum">
+    <div><b id="sBlocks">0</b>Blöcke à 15 min</div>
+    <div><b id="sTime">0:00</b>abgerechnet</div>
+    <div><b id="sReal">0:00</b>tatsächlich</div>
+  </div>
+  <div class="tl" id="tl"></div>
+  <div class="ax" id="ax"></div>
+  <ul id="list"></ul>
+  <p class="empty" id="empty">Noch keine Einträge an diesem Tag.</p>
+  <div class="group" id="group"></div>
+  <div class="acts"><button id="copy">Tagesübersicht kopieren</button></div>
+  <p class="note" id="note">Regel: Jede Zeitspanne von Start bis Stopp wird auf volle 15 Minuten aufgerundet (1 Sekunde bis 15 Minuten = 1 Block).</p>
+</main>
+<div class="toast" id="toast"><span id="tMsg"></span><button id="undo">Rückgängig</button></div>
+
+<script>
+{
+const Q = 15*60*1000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const dKey = t => { const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const hm = t => { const d = new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const dur = ms => { const m = Math.round(ms/60000); return Math.floor(m/60)+':'+pad(m%60); };
+const blocks = e => Math.max(1, Math.ceil(((e.end ?? Date.now()) - e.start)/Q));
+
+let entries = {};          // id -> {start,end,name}
+let db = null, col = null, uid = null;
+let day = dKey(Date.now());
+let lastDel = null, toastTimer = null;
+const LS = 'zeittracker.v1';
+
+const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } };
+const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(entries)); } catch {} };
+
+const running = () => Object.entries(entries).find(([,e]) => e.end == null);
+
+async function put(id, e) {
+  entries[id] = e; lsSave();
+  if (col) { try { await col.doc(id).set(e); } catch (err) { $('st').textContent = 'Speichern fehlgeschlagen – lokal gesichert.'; } }
+}
+async function del(id) {
+  delete entries[id]; lsSave();
+  if (col) { try { await col.doc(id).delete(); } catch {} }
+}
+
+function tick() {
+  const r = running(), card = $('card');
+  if (r) {
+    const [, e] = r, ms = Date.now() - e.start, s = Math.floor(ms/1000);
+    card.classList.add('on');
+    $('clock').textContent = Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60);
+    const b = blocks(e);
+    $('sub').textContent = 'Seit '+hm(e.start)+' · zählt als '+b+' Block'+(b>1?'e':'')+' ('+dur(b*Q)+')';
+    $('go').textContent = 'Stop';
+    if (document.activeElement !== $('task')) $('task').value = e.name || '';
+  } else {
+    card.classList.remove('on');
+    $('clock').textContent = '0:00:00';
+    $('sub').textContent = 'Bereit';
+    $('go').textContent = 'Start';
+  }
+}
+
+function render() {
+  const today = dKey(Date.now());
+  const d = new Date(day+'T12:00:00');
+  $('dayT').textContent = day === today ? 'Heute' : d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  $('next').disabled = day >= today;
+
+  const list = Object.entries(entries).filter(([,e]) => dKey(e.start) === day).sort((a,b) => a[1].start - b[1].start);
+  let nb = 0, real = 0;
+  for (const [,e] of list) { nb += blocks(e); real += (e.end ?? Date.now()) - e.start; }
+  $('sBlocks').textContent = nb;
+  $('sTime').textContent = dur(nb*Q);
+  $('sReal').textContent = dur(real);
+  $('empty').style.display = list.length ? 'none' : '';
+
+  // Zeitleiste: Bereich aus Einträgen, mindestens 8–18 Uhr
+  const d0 = new Date(day+'T00:00:00').getTime();
+  let h0 = 8, h1 = 18;
+  for (const [,e] of list) {
+    h0 = Math.min(h0, Math.floor((e.start-d0)/36e5));
+    h1 = Math.max(h1, Math.ceil((e.start + blocks(e)*Q - d0)/36e5));
+  }
+  h1 = Math.min(h1, 24); const span = (h1-h0)*36e5;
+  const pos = t => ((t - d0 - h0*36e5)/span*100);
+  let grid = '', ax = '';
+  for (let h = h0; h <= h1; h++) {
+    grid += `<i style="left:${pos(d0+h*36e5)}%"></i>`;
+    if ((h1-h0) <= 12 || h % 2 === 0) ax += `<s style="left:${Math.min(97,Math.max(3,pos(d0+h*36e5)))}%">${h}</s>`;
+  }
+  $('tl').innerHTML = grid + list.map(([,e]) =>
+    `<span class="${e.end==null?'r':e.name?'':'u'}" style="left:${pos(e.start)}%;width:${Math.max(.6,blocks(e)*Q/span*100)}%" title="${esc((e.name||'Unbenannt')+' · '+hm(e.start))}"></span>`).join('');
+  $('ax').innerHTML = ax;
+
+  // Liste – vorhandene Eingabefelder mit Fokus nicht neu aufbauen
+  const ul = $('list'), focused = document.activeElement?.dataset?.id;
+  const ids = list.map(([id]) => id).join('|');
+  if (ul.dataset.ids !== ids || !focused) {
+    ul.dataset.ids = ids;
+    ul.innerHTML = list.map(([id,e]) => {
+      const b = blocks(e), endR = e.start + b*Q;
+      const realEnd = e.end == null ? 'läuft' : hm(e.end);
+      return `<li data-row="${id}">
+        <div class="t">${hm(e.start)} – ${realEnd}<small>Block bis ${hm(endR)}</small></div>
+        <div class="q">${b} × 15 = ${dur(b*Q)}</div>
+        <input data-id="${id}" value="${esc(e.name||'')}" placeholder="Block benennen …" aria-label="Name für Block ab ${hm(e.start)}">
+        <div class="x">${e.end==null?'':`<button data-del="${id}">Löschen</button>`}</div>
+      </li>`;
+    }).join('');
+  } else {
+    for (const [id,e] of list) {
+      const li = ul.querySelector(`[data-row="${id}"] .q`);
+      if (li) li.textContent = blocks(e)+' × 15 = '+dur(blocks(e)*Q);
+    }
+  }
+
+  // Summe nach Name
+  const g = {};
+  for (const [,e] of list) { const n = (e.name||'').trim() || 'Unbenannt'; g[n] = (g[n]||0) + blocks(e); }
+  const gs = Object.entries(g).sort((a,b) => b[1]-a[1]);
+  $('group').innerHTML = gs.length ? '<h2>Nach Tätigkeit</h2>' + gs.map(([n,b]) => `<div><span>${esc(n)}</span><b>${dur(b*Q)} · ${b} Bl.</b></div>`).join('') : '';
+  tick();
+}
+
+$('go').addEventListener('click', async () => {
+  const r = running();
+  if (r) {
+    const [id, e] = r;
+    await put(id, {...e, end: Date.now(), name: $('task').value.trim() || e.name || ''});
+    $('task').value = '';
+    day = dKey(e.start);
+  } else {
+    const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    await put(id, {start: Date.now(), end: null, name: $('task').value.trim()});
+    day = dKey(Date.now());
+  }
+  render();
+});
+
+$('task').addEventListener('change', () => {
+  const r = running();
+  if (r) put(r[0], {...r[1], name: $('task').value.trim()}).then(render);
+});
+
+$('list').addEventListener('change', ev => {
+  const id = ev.target.dataset.id;
+  if (id && entries[id]) { put(id, {...entries[id], name: ev.target.value.trim()}).then(render); }
+});
+$('list').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.id) ev.target.blur(); });
+$('list').addEventListener('focusout', () => setTimeout(render, 0));
+
+$('list').addEventListener('click', ev => {
+  const id = ev.target.dataset.del;
+  if (!id || !entries[id]) return;
+  lastDel = [id, entries[id]];
+  del(id); render();
+  $('tMsg').textContent = 'Eintrag gelöscht';
+  $('toast').classList.add('v');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('v'), 6000);
+});
+$('undo').addEventListener('click', () => {
+  if (lastDel) { put(lastDel[0], lastDel[1]).then(render); lastDel = null; }
+  $('toast').classList.remove('v');
+});
+
+const shift = n => { const d = new Date(day+'T12:00:00'); d.setDate(d.getDate()+n); day = dKey(d.getTime()); render(); };
+$('prev').addEventListener('click', () => shift(-1));
+$('next').addEventListener('click', () => shift(1));
+document.addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'ArrowLeft') shift(-1);
+  if (ev.key === 'ArrowRight' && !$('next').disabled) shift(1);
+});
+
+$('copy').addEventListener('click', async () => {
+  const list = Object.values(entries).filter(e => dKey(e.start) === day).sort((a,b) => a.start-b.start);
+  const lines = list.map(e => `${hm(e.start)}–${e.end==null?'läuft':hm(e.end)}\t${dur(blocks(e)*Q)}\t${(e.name||'').trim()||'Unbenannt'}`);
+  const tot = list.reduce((s,e) => s+blocks(e), 0);
+  const txt = `Zeiten ${day}\n` + lines.join('\n') + `\nSumme: ${dur(tot*Q)} (${tot} Blöcke à 15 min)`;
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Kopiert'; }
+  catch { $('copy').textContent = 'Kopieren nicht erlaubt'; }
+  setTimeout(() => $('copy').textContent = 'Tagesübersicht kopieren', 2000);
+});
+
+// Start: lokale Daten sofort, dann db
+entries = lsLoad();
+render();
+setInterval(() => { if (running()) render(); else tick(); }, 1000);
+
+(async () => {
+  const timer = setTimeout(() => { $('st').textContent = 'Nur lokal gespeichert (dieser Browser).'; }, 10000);
+  try {
+    db = await window.claude?.use('db');
+    const user = await window.claude?.use('user');
+    if (!db || !user) { clearTimeout(timer); $('st').textContent = 'Nur lokal gespeichert (dieser Browser).'; return; }
+    uid = await user.id();
+    col = db.collection('data/users/' + uid);
+    let first = true;
+    col.onSnapshot(snap => {
+      clearTimeout(timer);
+      if (snap.metadata?.fromCache && !snap.docs.length) return;
+      const remote = {};
+      for (const d of snap.docs) remote[d.id] = d.data();
+      if (first) {
+        first = false;
+        // lokal vorhandene, aber noch nicht synchronisierte Einträge hochladen
+        for (const [id,e] of Object.entries(entries)) if (!remote[id]) { remote[id] = e; col.doc(id).set(e).catch(()=>{}); }
+      }
+      entries = remote; lsSave();
+      $('st').textContent = 'Gespeichert in deinem Konto';
+      render();
+    }, () => { clearTimeout(timer); $('st').textContent = 'Nur lokal gespeichert (dieser Browser).'; });
+  } catch { clearTimeout(timer); $('st').textContent = 'Nur lokal gespeichert (dieser Browser).'; }
+})();
+}
+</script>
+</body>
+</html>
